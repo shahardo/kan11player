@@ -7,10 +7,10 @@
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Kan 11">
-<title>Kan 11 Live</title>
+<meta name="apple-mobile-web-app-title" content="Kan Live">
+<title>Kan Live</title>
 <style>
-  /* Layout: one centered column, 16:9 video on top, status and controls below. */
+  /* Layout: header with station buttons, one player block (picture, timeline, controls), then details. */
   :root {
     --bg: #0b0d10;
     --panel: #14181d;
@@ -25,27 +25,90 @@
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--font); }
   body {
     min-height: 100dvh;
-    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
              max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   }
-  main { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  main { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  button { font: inherit; color: inherit; }
 
-  header { display: flex; align-items: center; gap: 12px; }
-  h1 { margin: 0; font-size: 1.75rem; line-height: 1.2; font-weight: 700; }
-  .sub { color: var(--muted); font-size: 0.95rem; }
-  .badge {
-    font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em;
-    padding: 3px 8px; border-radius: 4px; background: #3a4048; color: #fff;
-  }
+  /* Header and station buttons */
+  header { display: flex; flex-direction: column; gap: 12px; }
+  .title-row { display: flex; align-items: center; gap: 12px; }
+  h1 { margin: 0; font-size: 1.6rem; line-height: 1.2; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 0.9rem; }
+  .badge { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; padding: 3px 8px; border-radius: 4px; background: #3a4048; color: #fff; white-space: nowrap; }
   .badge.live { background: var(--live); }
+  .badge.behind { background: var(--warn); color: #1b1200; }
 
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+  .chip {
+    flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 0; min-width: 84px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; cursor: pointer;
+  }
+  .chip .he { font-weight: 700; font-size: 1rem; line-height: 1.3; }
+  .chip .en { font-size: 0.7rem; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
+  .chip[aria-pressed="true"] { border-color: var(--accent); background: #17243a; box-shadow: inset 0 0 0 1px var(--accent); }
+  .chip[aria-pressed="true"] .en { color: #b9d3ff; }
+
+  /* Player block */
+  .player { display: flex; flex-direction: column; gap: 12px; background: var(--bg); }
   .stage { position: relative; background: #000; border-radius: 10px; overflow: hidden; aspect-ratio: 16 / 9; }
   video { width: 100%; height: 100%; display: block; background: #000; }
-  body.audio-only .stage { aspect-ratio: auto; height: 76px; }
-  body.audio-only video { height: 76px; }
+  .stage.panel { aspect-ratio: auto; height: 150px; background: linear-gradient(135deg, #0f1b2e, #101418); }
+  .stage.panel video { display: none; }
+  .panel-box { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; flex-direction: column; gap: 10px; }
+  .stage.panel .panel-box { display: flex; }
+  .panel-box .name { font-size: 2rem; font-weight: 700; }
+  .panel-box .kind { color: var(--muted); font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; }
+  .bars { display: flex; gap: 4px; height: 22px; align-items: flex-end; }
+  .bars i { width: 5px; height: 6px; background: var(--accent); border-radius: 2px; }
+  body.is-playing .bars i { animation: eq 0.9s ease-in-out infinite; }
+  .bars i:nth-child(2) { animation-delay: .15s; } .bars i:nth-child(3) { animation-delay: .3s; }
+  .bars i:nth-child(4) { animation-delay: .45s; } .bars i:nth-child(5) { animation-delay: .6s; }
+  @keyframes eq { 0%,100% { height: 5px; } 50% { height: 22px; } }
+
+  /* Timeline */
+  .scrub { display: flex; flex-direction: column; gap: 6px; }
+  .scrub-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .pos { font: 700 1.35rem var(--mono); font-variant-numeric: tabular-nums; }
+  .behind { color: var(--muted); font-size: 0.9rem; text-align: right; }
+  .behind.live { color: var(--live); font-weight: 700; }
+  .scrub-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 0.82rem; }
+  .scrub-bottom .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+  input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 36px; background: transparent; margin: 0; cursor: pointer; touch-action: pan-y; }
+  input[type="range"]:disabled { cursor: not-allowed; opacity: 0.45; }
+  input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px;
+    background: linear-gradient(to right, var(--accent) var(--pct, 100%), #343b44 var(--pct, 100%)); }
+  input[type="range"]::-moz-range-track { height: 6px; border-radius: 3px; background: #343b44; }
+  input[type="range"]::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--accent); }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; margin-top: -8px;
+    background: #fff; border: 3px solid var(--accent); }
+  input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 3px solid var(--accent); }
+
+  /* Controls */
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ib { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; background: var(--panel);
+        border: 1px solid var(--line); border-radius: 10px; cursor: pointer; padding: 0; }
+  .ib svg { width: 22px; height: 22px; fill: currentColor; }
+  .ib.primary { background: var(--accent); border-color: var(--accent); color: #07101d; }
+  .ib[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .vol { width: 90px; }
+  .spacer { flex: 1; }
+  .pill { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0 14px; height: 44px; font-weight: 600; cursor: pointer; }
+  .pill.live-btn { border-color: var(--live); color: #ff8b84; }
+  .pill:disabled { opacity: 0.45; cursor: default; }
+  button:hover:not(:disabled) { filter: brightness(1.15); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .player:fullscreen { background: #000; justify-content: center; padding: 12px max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+  .player:fullscreen .stage { flex: 1; aspect-ratio: auto; border-radius: 0; min-height: 0; }
+  .player:-webkit-full-screen { background: #000; justify-content: center; }
+  .player:-webkit-full-screen .stage { flex: 1; aspect-ratio: auto; border-radius: 0; min-height: 0; }
 
   .status { display: flex; align-items: center; gap: 10px; min-height: 1.5em; }
   .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
@@ -54,87 +117,103 @@
   .status[data-state="error"] .dot { background: var(--bad); }
   .status[data-state="error"] #statusText { color: var(--bad); }
 
-  .row { display: flex; flex-wrap: wrap; gap: 10px; }
-  button, .btn {
-    font: 600 0.95rem var(--font); color: var(--ink); background: var(--panel);
-    border: 1px solid var(--line); border-radius: 8px; padding: 10px 16px; cursor: pointer;
-    text-decoration: none; display: inline-flex; align-items: center;
-  }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #07101d; }
-  button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-  button:hover, .btn:hover { filter: brightness(1.12); }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-  .help {
-    background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--warn);
-    border-radius: 8px; padding: 12px 14px; font-size: 0.92rem; color: var(--ink);
-  }
+  .help { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: 8px; padding: 12px 14px; font-size: 0.92rem; }
   .help[hidden] { display: none; }
   .help p { margin: 0 0 8px; max-width: 65ch; }
   .help p:last-child { margin: 0; }
+  .btn { display: inline-flex; align-items: center; padding: 10px 16px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); color: var(--ink); text-decoration: none; font-weight: 600; }
 
   details { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
   summary { cursor: pointer; font-weight: 600; }
   .field { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
-  label { font-size: 0.85rem; color: var(--muted); }
-  input[type="url"] {
-    width: 100%; font: 0.82rem var(--mono); color: var(--ink); background: var(--bg);
-    border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
-  }
+  label, .note { font-size: 0.85rem; color: var(--muted); }
+  input[type="url"] { width: 100%; font: 0.82rem var(--mono); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; }
+  .row button { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 16px; font-weight: 600; cursor: pointer; }
   footer { color: var(--muted); font-size: 0.8rem; max-width: 70ch; }
   footer a { color: var(--accent); }
 
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+  @media (max-width: 460px) { .vol { display: none; } }
 </style>
 </head>
 <body>
 <main>
   <header>
-    <div>
-      <h1 lang="he">כאן 11</h1>
-      <div class="sub">Kan 11 live TV</div>
+    <div class="title-row">
+      <div>
+        <h1 id="stationName" lang="he">כאן 11</h1>
+        <div class="sub" id="stationSub">Kan 11 · live TV</div>
+      </div>
+      <span id="badge" class="badge">OFFLINE</span>
     </div>
-    <span id="badge" class="badge">OFFLINE</span>
+    <nav id="stations" class="chips" aria-label="Stations"></nav>
   </header>
 
-  <div class="stage">
-    <video id="video" controls playsinline autoplay
-           webkit-playsinline x-webkit-airplay="allow" aria-label="Kan 11 live stream"></video>
-  </div>
+  <section class="player" id="player">
+    <div class="stage" id="stage">
+      <video id="video" playsinline autoplay x-webkit-airplay="allow" aria-label="Live stream"></video>
+      <div class="panel-box" aria-hidden="true">
+        <div class="name" id="panelName" lang="he"></div>
+        <div class="bars"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="kind" id="panelKind"></div>
+      </div>
+    </div>
+
+    <div class="scrub">
+      <div class="scrub-top">
+        <span id="posTime" class="pos" aria-label="Time at the playback position">--:--:--</span>
+        <span id="posBehind" class="behind">Connecting…</span>
+      </div>
+      <input id="scrub" type="range" min="0" max="1000" step="1" value="1000" disabled aria-label="Playback position, drag left to go back in time">
+      <div class="scrub-bottom">
+        <span><span id="winStart" class="mono">--:--</span> earliest</span>
+        <span id="winInfo"></span>
+        <span class="mono" id="nowClock">--:--</span>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button id="playBtn" class="ib primary" type="button" aria-label="Play"></button>
+      <button id="liveBtn" class="pill live-btn" type="button">Go live</button>
+      <button id="muteBtn" class="ib" type="button" aria-label="Mute"></button>
+      <input id="vol" class="vol" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume">
+      <span class="spacer"></span>
+      <button id="audioBtn" class="pill" type="button" aria-pressed="false">Audio only</button>
+      <button id="pipBtn" class="ib" type="button" aria-label="Picture in picture" hidden></button>
+      <button id="fsBtn" class="ib" type="button" aria-label="Fullscreen"></button>
+    </div>
+  </section>
 
   <div id="status" class="status" data-state="connecting" role="status" aria-live="polite">
     <span class="dot" aria-hidden="true"></span>
     <span id="statusText">Connecting…</span>
   </div>
 
-  <div class="row">
-    <button id="playBtn" class="primary" type="button">Play</button>
-    <button id="reconnectBtn" type="button">Reconnect</button>
-    <button id="audioBtn" type="button" aria-pressed="false">Audio only</button>
-    <button id="pipBtn" type="button" hidden>Picture in picture</button>
-  </div>
-
   <div id="help" class="help" hidden>
     <p id="helpText"></p>
-    <p><a class="btn" href="https://www.kan.org.il/live/" rel="noopener">Open the official Kan 11 live page</a></p>
+    <p><a class="btn" href="https://www.kan.org.il/live/" rel="noopener">Open the official Kan live page</a></p>
   </div>
 
+  <div class="row"><button id="reconnectBtn" type="button">Reconnect</button></div>
+
   <details>
-    <summary>Stream address</summary>
+    <summary>Stream address for this station</summary>
     <div class="field">
-      <label for="urlInput">HLS (.m3u8) address</label>
+      <label for="urlInput">Stream address</label>
       <input id="urlInput" type="url" inputmode="url" autocomplete="off" spellcheck="false">
       <div class="row">
         <button id="saveUrl" type="button">Save and reconnect</button>
         <button id="resetUrl" type="button">Reset to default</button>
       </div>
-      <label>If the channel stops loading, find the current address on kan.org.il/live: open the browser developer tools, go to the Network tab, and search for “m3u8”.</label>
+      <div class="note">If a station stops loading, find its current address on kan.org.il/live: open the browser developer tools, go to the Network tab, and search for “m3u8” or “mp3”. The address is saved per station.</div>
     </div>
   </details>
 
   <footer>
-    Unofficial player for the public Kan 11 live broadcast. Playback depends on Kan's own stream and may be
-    limited outside Israel for licensed programmes.
+    Unofficial player for public Kan broadcasts. Playback depends on Kan's own streams and may be
+    limited outside Israel for licensed programmes. Rewinding goes back as far as the stream keeps
+    its recent history (TV and Gimmel) or as far as this page has been listening (Reshet Bet and 88FM).
     <a href="https://www.kan.org.il/live/" rel="noopener">kan.org.il/live</a>
   </footer>
 </main>
@@ -146,51 +225,149 @@
 (function () {
   'use strict';
 
-  var DEFAULT_URL = 'https://kancdn.medonecdn.net/livehls/oil/kancdn-live/live/kan11/live.livx/playlist.m3u8';
-  var STORE_KEY = 'kan11player.url';
+  // ---- Stations ----------------------------------------------------------------
+  // type 'hls': HLS playlist; the stream's own rewind window is used.
+  // type 'mp3': plain MP3 stream; the page keeps a rolling buffer so you can go back.
+  var STATIONS = [
+    { id: 'kan11',   he: 'כאן 11',     en: 'Kan 11',    kind: 'tv',    type: 'hls', sub: 'Kan 11 · live TV',
+      url: 'https://kancdn.medonecdn.net/livehls/oil/kancdn-live/live/kan11/live.livx/playlist.m3u8' },
+    { id: 'makan33', he: 'מכאן 33',    en: 'Makan 33',  kind: 'tv',    type: 'hls', sub: 'Makan 33 · Arabic-language TV',
+      url: 'https://kancdn.medonecdn.net/livehls/oil/kancdn-live/live/makan/live.livx/playlist.m3u8' },
+    { id: 'bet',     he: 'רשת ב׳',     en: 'Reshet Bet', kind: 'radio', type: 'mp3', sub: 'Reshet Bet · Kan Bet radio',
+      url: 'https://28563.live.streamtheworld.com/KAN_BET.mp3' },
+    { id: '88fm',    he: 'כאן 88',     en: '88FM',      kind: 'radio', type: 'mp3', sub: '88FM · Kan 88 radio',
+      url: 'https://playerservices.streamtheworld.com/api/livestream-redirect/KAN_88.mp3' },
+    { id: 'gimmel',  he: 'כאן גימל',   en: 'Gimmel',    kind: 'radio', type: 'hls', sub: 'Kan Gimmel · Israeli music radio',
+      url: 'https://kangimmel.media.kan.org.il/hls/live/2024813/2024813/kangimmel_mp3/chunklist.m3u8' }
+  ];
+
   var RETRY_MS = [1500, 3000, 6000, 10000, 20000];
+  var MP3_WINDOW_S = 20 * 60;      // longest rewind kept in memory for MP3 radio
+  var KEY_STATION = 'kan11player.station';
 
   var $ = function (id) { return document.getElementById(id); };
-  var video = $('video'), statusEl = $('status'), statusText = $('statusText'), badge = $('badge');
-  var playBtn = $('playBtn'), reconnectBtn = $('reconnectBtn'), audioBtn = $('audioBtn'), pipBtn = $('pipBtn');
+  var video = $('video'), stage = $('stage'), player = $('player');
+  var statusEl = $('status'), statusText = $('statusText'), badge = $('badge');
+  var playBtn = $('playBtn'), liveBtn = $('liveBtn'), muteBtn = $('muteBtn'), vol = $('vol');
+  var audioBtn = $('audioBtn'), pipBtn = $('pipBtn'), fsBtn = $('fsBtn'), reconnectBtn = $('reconnectBtn');
+  var scrub = $('scrub'), posTime = $('posTime'), posBehind = $('posBehind'), winStart = $('winStart'), winInfo = $('winInfo'), nowClock = $('nowClock');
   var helpBox = $('help'), helpText = $('helpText'), urlInput = $('urlInput');
 
-  var hls = null, retryTimer = null, attempt = 0, usingNative = false, triedNativeFallback = false, wakeLock = null;
+  var ICON = {
+    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>',
+    vol: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4h4l5 4V6L7 10H3zm13.5 2a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg>',
+    mute: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4h4l5 4V6L7 10H3zm13.6 2 2.2-2.2-1.4-1.4L15.2 10.6 13 8.4 11.6 9.8 13.8 12l-2.2 2.2 1.4 1.4 2.2-2.2 2.2 2.2 1.4-1.4z"/></svg>',
+    pip: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 11h-8v6h8v-6zm4 8V4.98C23 3.88 22.1 3 21 3H3c-1.1 0-2 .88-2 1.98V19c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2zm-2 .02H3V4.97h18v14.05z"/></svg>',
+    fs: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h5v2H7v3H5V5zm9 0h5v5h-2V7h-3V5zM5 14h2v3h3v2H5v-5zm12 0h2v3h-3v2h5v-5z"/></svg>'
+  };
+  fsBtn.innerHTML = ICON.fs; pipBtn.innerHTML = ICON.pip; playBtn.innerHTML = ICON.play; muteBtn.innerHTML = ICON.vol;
 
-  function loadUrl() {
-    try { return localStorage.getItem(STORE_KEY) || DEFAULT_URL; } catch (e) { return DEFAULT_URL; }
-  }
-  function saveUrl(u) {
-    try { if (u) localStorage.setItem(STORE_KEY, u); else localStorage.removeItem(STORE_KEY); } catch (e) {}
-  }
-  var streamUrl = loadUrl();
-  urlInput.value = streamUrl;
+  // ---- State -------------------------------------------------------------------
+  var station = null;
+  var mode = 'none';                       // 'hls' | 'native' | 'mse' | 'plain' | 'none'
+  var hls = null, retryTimer = null, attempt = 0, triedNativeFallback = false, wakeLock = null;
+  var mse = null;                          // { ms, sb, url, abort, queue, reader }
+  var plainOnly = {};                      // stations where the rolling buffer could not be used
+  var dragging = false;
 
-  function setStatus(state, text) {
-    statusEl.dataset.state = state;
-    statusText.textContent = text;
-    var live = state === 'playing';
-    badge.textContent = live ? 'LIVE' : (state === 'connecting' ? 'CONNECTING' : 'OFFLINE');
-    badge.classList.toggle('live', live);
+  // ---- Storage -----------------------------------------------------------------
+  function store(key, val) { try { if (val == null) localStorage.removeItem(key); else localStorage.setItem(key, val); } catch (e) {} }
+  function fetchStore(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+  function urlKey(id) { return 'kan11player.url.' + id; }
+  function streamUrl() {
+    var saved = fetchStore(urlKey(station.id));
+    if (!saved && station.id === 'kan11') saved = fetchStore('kan11player.url'); // address saved by the earlier version
+    return saved || station.url;
   }
-  function showHelp(msg) { helpText.textContent = msg; helpBox.hidden = false; }
-  function hideHelp() { helpBox.hidden = true; }
 
+  // ---- Small helpers -------------------------------------------------------------
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function clock(ms, sec) { var d = new Date(ms); return pad(d.getHours()) + ':' + pad(d.getMinutes()) + (sec ? ':' + pad(d.getSeconds()) : ''); }
+  function dur(s) {
+    s = Math.max(0, Math.round(s));
+    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+    return h ? h + ':' + pad(m) + ':' + pad(x) : m + ':' + pad(x);
+  }
+  function noop() {}
   var isApple = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
                 (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ||
                 /^((?!chrome|android|crios|fxios).)*safari/i.test(navigator.userAgent);
   var nativeHls = !!video.canPlayType('application/vnd.apple.mpegurl');
 
+  function setStatus(state, text) {
+    statusEl.dataset.state = state;
+    statusText.textContent = text;
+    if (state === 'connecting') setBadge('CONNECTING', '');
+    else if (state === 'error') setBadge('OFFLINE', '');
+  }
+  function setBadge(text, cls) { badge.textContent = text; badge.className = 'badge' + (cls ? ' ' + cls : ''); }
+  function showHelp(msg) { helpText.textContent = msg; helpBox.hidden = false; }
+  function hideHelp() { helpBox.hidden = true; }
+
+  // ---- Stations UI -----------------------------------------------------------------
+  var chipsEl = $('stations');
+  STATIONS.forEach(function (s) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip'; b.dataset.id = s.id; b.setAttribute('aria-pressed', 'false');
+    b.innerHTML = '<span class="he" lang="he"></span><span class="en"></span>';
+    b.firstChild.textContent = s.he;
+    b.lastChild.textContent = s.en;
+    b.title = (s.kind === 'tv' ? 'TV · ' : 'Radio · ') + s.en;
+    b.addEventListener('click', function () { selectStation(s.id, true); });
+    chipsEl.appendChild(b);
+  });
+
+  function applyStationUi() {
+    $('stationName').textContent = station.he;
+    $('stationSub').textContent = station.sub;
+    document.title = station.en + ' · Kan Live';
+    $('panelName').textContent = station.he;
+    $('panelKind').textContent = station.kind === 'tv' ? 'Audio only' : 'Live radio';
+    [].forEach.call(chipsEl.children, function (c) { c.setAttribute('aria-pressed', c.dataset.id === station.id ? 'true' : 'false'); });
+    audioBtn.hidden = station.kind === 'radio';
+    pipBtn.hidden = !(station.kind === 'tv' && document.pictureInPictureEnabled && video.requestPictureInPicture);
+    urlInput.value = streamUrl();
+    updatePanel();
+    if ('mediaSession' in navigator) {
+      try { navigator.mediaSession.metadata = new MediaMetadata({ title: station.he, artist: station.en + ' · Kan live' }); } catch (e) {}
+    }
+  }
+  function updatePanel() {
+    var audioOnly = document.body.classList.contains('audio-only');
+    stage.classList.toggle('panel', station.kind === 'radio' || audioOnly);
+  }
+
+  function selectStation(id, userAction) {
+    var s = STATIONS.filter(function (x) { return x.id === id; })[0] || STATIONS[0];
+    station = s;
+    store(KEY_STATION, s.id);
+    try { history.replaceState(null, '', '#' + s.id); } catch (e) {}
+    attempt = 0; triedNativeFallback = false; hideHelp();
+    applyStationUi();
+    start(userAction);
+  }
+  function stepStation(d) {
+    var i = STATIONS.indexOf(station);
+    selectStation(STATIONS[(i + d + STATIONS.length) % STATIONS.length].id, true);
+  }
+
+  // ---- Playback --------------------------------------------------------------------
   function teardown() {
     if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
     if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
+    if (mse) {
+      try { mse.abort.abort(); } catch (e) {}
+      try { if (mse.reader) mse.reader.cancel(); } catch (e) {}
+      try { URL.revokeObjectURL(mse.objUrl); } catch (e) {}
+      mse = null;
+    }
+    mode = 'none';
     video.removeAttribute('src');
     try { video.load(); } catch (e) {}
   }
 
-  function startNative() {
-    usingNative = true;
-    video.src = streamUrl;
+  function tryPlay() {
     var p = video.play();
     if (p && p.catch) p.catch(function () { setStatus('idle', 'Tap play to start'); });
   }
@@ -200,28 +377,40 @@
     attempt += 1;
     setStatus('error', reason + ' Retrying (attempt ' + attempt + ')…');
     if (retryTimer) clearTimeout(retryTimer);
-    retryTimer = setTimeout(start, delay);
+    retryTimer = setTimeout(function () { start(false); }, delay);
   }
 
   function start() {
     teardown();
-    usingNative = false;
     setStatus('connecting', 'Connecting…');
+    if (station.type === 'mp3') startMp3(); else startHls();
+  }
 
+  function startNative(url) {
+    mode = 'native';
+    video.src = url;
+    tryPlay();
+  }
+  function startPlain(url) {
+    mode = 'plain';
+    video.src = url;
+    tryPlay();
+  }
+
+  // HLS: native player on Apple devices, hls.js elsewhere
+  function startHls() {
+    var url = streamUrl();
     var useNativeFirst = nativeHls && (isApple || !window.Hls || !window.Hls.isSupported());
-    if (useNativeFirst) { startNative(); return; }
-
+    if (useNativeFirst) { startNative(url); return; }
     if (!window.Hls || !window.Hls.isSupported()) {
       setStatus('error', 'This browser cannot play HLS streams.');
       showHelp('Try Safari on iPhone, Chrome or Edge on Android or desktop, or open the official page below.');
       return;
     }
-
-    hls = new Hls({ enableWorker: true, lowLatencyMode: false, liveSyncDurationCount: 3, manifestLoadingMaxRetry: 2 });
-    hls.on(Hls.Events.MANIFEST_PARSED, function () {
-      var p = video.play();
-      if (p && p.catch) p.catch(function () { setStatus('idle', 'Tap play to start'); });
-    });
+    mode = 'hls';
+    hls = new Hls({ enableWorker: true, lowLatencyMode: false, liveSyncDurationCount: 3,
+                    backBufferLength: 7200, manifestLoadingMaxRetry: 2 });
+    hls.on(Hls.Events.MANIFEST_PARSED, tryPlay);
     hls.on(Hls.Events.ERROR, function (_evt, data) {
       if (!data.fatal) return;
       if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
@@ -231,11 +420,11 @@
           // The browser may be blocking the request (CORS); the native player is not subject to it.
           triedNativeFallback = true;
           teardown();
-          startNative();
+          startNative(url);
           return;
         }
         if (manifestFailed && attempt >= 1) {
-          showHelp('The stream could not be loaded. The address may have changed, the stream may be limited to Israel, ' +
+          showHelp('This station could not be loaded. Its address may have changed, it may be limited to Israel, ' +
                    'or this browser is blocked from reading it. Try Safari on iPhone, a recent Chrome, or the official page.');
         }
         scheduleRetry('Connection problem.');
@@ -246,85 +435,268 @@
         scheduleRetry('Playback error.');
       }
     });
-    hls.loadSource(streamUrl);
+    hls.loadSource(url);
     hls.attachMedia(video);
   }
 
-  // --- Player state ---------------------------------------------------------
+  // MP3 radio: read the stream with fetch and play it through a MediaSource, keeping a rolling
+  // buffer so the timeline can go back. If that is not possible, play the stream directly.
+  function startMp3() {
+    var url = streamUrl();
+    var canBuffer = !plainOnly[station.id] && window.MediaSource && window.ReadableStream &&
+                    window.MediaSource.isTypeSupported('audio/mpeg');
+    if (!canBuffer) { startPlain(url); return; }
+
+    mode = 'mse';
+    var m = { ms: new MediaSource(), sb: null, abort: new AbortController(), queue: [], reader: null, objUrl: null, gotData: false, trimming: false };
+    mse = m;
+    m.objUrl = URL.createObjectURL(m.ms);
+    video.src = m.objUrl;
+
+    function fallbackToPlain(why) {
+      plainOnly[station.id] = true;
+      teardown();
+      showHelp(why);
+      startPlain(url);
+    }
+
+    function pump() {
+      if (mse !== m || !m.sb || m.sb.updating || m.trimming || !m.queue.length) return;
+      var chunk = m.queue.shift();
+      try {
+        m.sb.appendBuffer(chunk);
+      } catch (e) {
+        if (e && e.name === 'QuotaExceededError') {
+          m.queue.unshift(chunk);
+          trim(true);
+        } else {
+          scheduleRetry('Playback error.');
+        }
+      }
+    }
+
+    function trim(force) {
+      if (mse !== m || !m.sb || m.sb.updating || !m.sb.buffered.length) return;
+      var b = m.sb.buffered, start = b.start(0), end = b.end(b.length - 1);
+      var cut = force ? start + Math.max(10, (end - start) / 4) : end - MP3_WINDOW_S;
+      cut = Math.min(cut, video.currentTime - 5);       // never remove what is being played
+      if (cut > start + 1) {
+        try { m.trimming = true; m.sb.remove(start, cut); } catch (e) { m.trimming = false; }
+      } else if (force) {
+        m.queue.shift();                                  // nothing can be removed: drop the oldest waiting chunk
+      }
+    }
+
+    m.ms.addEventListener('sourceopen', function () {
+      if (mse !== m || m.sb) return;
+      try { m.sb = m.ms.addSourceBuffer('audio/mpeg'); } catch (e) { fallbackToPlain('Rewind is not available for this station in this browser.'); return; }
+      m.sb.addEventListener('updateend', function () {
+        m.trimming = false;
+        if (mse !== m) return;
+        trim(false);
+        pump();
+      });
+      fetch(url, { signal: m.abort.signal, cache: 'no-store' }).then(function (res) {
+        if (!res.ok || !res.body) throw new Error('HTTP ' + res.status);
+        m.reader = res.body.getReader();
+        tryPlay();
+        (function read() {
+          m.reader.read().then(function (r) {
+            if (mse !== m) return;
+            if (r.done) { scheduleRetry('The stream ended.'); return; }
+            m.gotData = true;
+            m.queue.push(r.value);
+            if (m.queue.length > 400) m.queue.splice(0, m.queue.length - 400);
+            pump();
+            read();
+          }).catch(function (err) {
+            if (mse !== m || (err && err.name === 'AbortError')) return;
+            if (!m.gotData && attempt === 0) fallbackToPlain('Rewind is not available for this station here, because the browser may not read it directly. Live playback is used instead.');
+            else scheduleRetry('Connection problem.');
+          });
+        })();
+      }).catch(function (err) {
+        if (mse !== m || (err && err.name === 'AbortError')) return;
+        if (attempt === 0) fallbackToPlain('Rewind is not available for this station here, because the browser may not read it directly. Live playback is used instead.');
+        else scheduleRetry('Connection problem.');
+      });
+    });
+  }
+
+  // ---- Timeline ----------------------------------------------------------------------
+  function getRange() {
+    var b = mode === 'mse' ? video.buffered : (mode === 'plain' || mode === 'none') ? null : video.seekable;
+    if (!b || !b.length) return null;
+    var s = b.start(0), e = b.end(b.length - 1);
+    return (isFinite(s) && isFinite(e) && e > s) ? [s, e] : null;
+  }
+  function liveTolerance(r) {
+    if (mode === 'hls' && hls && hls.liveSyncPosition && r) return Math.max(5, r[1] - hls.liveSyncPosition + 3);
+    if (mode === 'native') return 20;
+    return 4;
+  }
+  function wall(t, end) { return Date.now() - (end - t) * 1000; }
+
+  function describe(t, r) {
+    var behind = r[1] - t, atLive = behind <= liveTolerance(r);
+    posTime.textContent = clock(wall(t, r[1]), true);
+    posBehind.textContent = atLive ? 'LIVE' : dur(behind) + ' behind live';
+    posBehind.className = 'behind' + (atLive ? ' live' : '');
+    return atLive;
+  }
+
+  function setPct() {
+    scrub.style.setProperty('--pct', (scrub.value / scrub.max * 100) + '%');
+  }
+
+  function tick() {
+    nowClock.textContent = clock(Date.now()) + ' now';
+    var r = getRange();
+    var rewindable = !!r && (r[1] - r[0]) >= 5;
+    scrub.disabled = !rewindable;
+    liveBtn.disabled = mode === 'none';
+    if (!r) {
+      posTime.textContent = clock(Date.now(), true);
+      if (mode === 'plain') posBehind.textContent = 'Live, rewind not available';
+      else if (!video.paused || mode !== 'none') posBehind.textContent = statusEl.dataset.state === 'error' ? 'Offline' : 'Waiting for the stream…';
+      posBehind.className = 'behind';
+      winStart.textContent = '--:--'; winInfo.textContent = '';
+      if (!video.paused && statusEl.dataset.state === 'playing') setBadge('LIVE', 'live');
+      return;
+    }
+    winStart.textContent = clock(wall(r[0], r[1]), false);
+    winInfo.textContent = 'Rewind up to ' + dur(r[1] - r[0]);
+    if (dragging) return;
+    var cur = Math.min(Math.max(video.currentTime, r[0]), r[1]);
+    scrub.value = Math.round((cur - r[0]) / (r[1] - r[0]) * 1000);
+    setPct();
+    var atLive = describe(cur, r);
+    if (!video.paused && statusEl.dataset.state === 'playing') setBadge(atLive ? 'LIVE' : 'DELAYED', atLive ? 'live' : 'behind');
+  }
+  setInterval(tick, 500);
+
+  function scrubTarget() {
+    var r = getRange(); if (!r) return null;
+    return { t: r[0] + (scrub.value / 1000) * (r[1] - r[0]), r: r };
+  }
+  scrub.addEventListener('pointerdown', function () { dragging = true; });
+  scrub.addEventListener('input', function () {
+    dragging = true; setPct();
+    var x = scrubTarget(); if (x) describe(x.t, x.r);
+  });
+  scrub.addEventListener('change', function () {
+    var x = scrubTarget();
+    if (x) {
+      if (x.t >= x.r[1] - liveTolerance(x.r)) goLive();
+      else { video.currentTime = x.t; if (video.paused) tryPlay(); }
+    }
+    dragging = false;
+  });
+  window.addEventListener('pointerup', function () { setTimeout(function () { dragging = false; }, 80); });
+
+  function goLive() {
+    var r = getRange();
+    if (r) {
+      var t = (mode === 'hls' && hls && hls.liveSyncPosition) ? hls.liveSyncPosition : (mode === 'mse' ? r[1] - 1 : r[1] - 3);
+      video.currentTime = Math.max(r[0], t);
+    }
+    tryPlay();
+  }
+
+  // ---- Player events and controls ----------------------------------------------------------
   video.addEventListener('playing', function () {
-    attempt = 0; hideHelp();
-    setStatus('playing', 'Live');
-    playBtn.textContent = 'Pause';
+    attempt = 0; hideHelpIfRewindOk();
+    setStatus('playing', 'Playing');
+    document.body.classList.add('is-playing');
+    playBtn.innerHTML = ICON.pause; playBtn.setAttribute('aria-label', 'Pause');
     requestWakeLock();
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
   });
+  function hideHelpIfRewindOk() { if (mode !== 'plain') hideHelp(); }
   video.addEventListener('pause', function () {
-    if (statusEl.dataset.state === 'playing') setStatus('idle', 'Paused');
-    playBtn.textContent = 'Play';
+    if (statusEl.dataset.state === 'playing') { setStatus('idle', 'Paused'); setBadge('PAUSED', ''); }
+    document.body.classList.remove('is-playing');
+    playBtn.innerHTML = ICON.play; playBtn.setAttribute('aria-label', 'Play');
     releaseWakeLock();
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
   });
-  video.addEventListener('waiting', function () {
-    if (!video.paused) setStatus('connecting', 'Buffering…');
-  });
+  video.addEventListener('waiting', function () { if (!video.paused) setStatus('connecting', 'Buffering…'); });
   video.addEventListener('error', function () {
-    if (usingNative) {
-      if (attempt >= 1) showHelp('The stream could not be loaded. The address may have changed or the stream may be limited to Israel.');
+    if (mode === 'native' || mode === 'plain' || mode === 'mse') {
+      if (attempt >= 1) showHelp('This station could not be loaded. Its address may have changed or it may be limited to Israel.');
       scheduleRetry('Connection problem.');
     }
   });
-
-  // --- Controls ---------------------------------------------------------------
-  playBtn.addEventListener('click', function () {
-    if (video.paused) { video.play().catch(function () {}); } else { video.pause(); }
+  video.addEventListener('volumechange', function () {
+    muteBtn.innerHTML = (video.muted || video.volume === 0) ? ICON.mute : ICON.vol;
+    muteBtn.setAttribute('aria-label', video.muted ? 'Unmute' : 'Mute');
+    vol.value = video.muted ? 0 : video.volume;
   });
-  reconnectBtn.addEventListener('click', function () { attempt = 0; triedNativeFallback = false; hideHelp(); start(); });
+
+  playBtn.addEventListener('click', function () { if (video.paused) tryPlay(); else video.pause(); });
+  liveBtn.addEventListener('click', goLive);
+  muteBtn.addEventListener('click', function () { video.muted = !video.muted; });
+  vol.addEventListener('input', function () { video.muted = false; video.volume = parseFloat(vol.value); });
+  reconnectBtn.addEventListener('click', function () { attempt = 0; triedNativeFallback = false; delete plainOnly[station.id]; hideHelp(); start(); });
   audioBtn.addEventListener('click', function () {
     var on = document.body.classList.toggle('audio-only');
     audioBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    updatePanel();
   });
-  if (document.pictureInPictureEnabled && typeof video.requestPictureInPicture === 'function') {
-    pipBtn.hidden = false;
-    pipBtn.addEventListener('click', function () {
-      if (document.pictureInPictureElement) document.exitPictureInPicture().catch(function () {});
-      else video.requestPictureInPicture().catch(function () {});
-    });
-  }
+  pipBtn.addEventListener('click', function () {
+    if (document.pictureInPictureElement) document.exitPictureInPicture().catch(noop);
+    else video.requestPictureInPicture().catch(noop);
+  });
+  fsBtn.addEventListener('click', function () {
+    var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fsEl) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+    if (player.requestFullscreen) player.requestFullscreen().catch(noop);
+    else if (player.webkitRequestFullscreen) player.webkitRequestFullscreen();
+    else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();   // iPhone: native fullscreen player
+  });
+
+  // ---- Stream address ----------------------------------------------------------------------
   $('saveUrl').addEventListener('click', function () {
     var u = urlInput.value.trim();
     if (!/^https?:\/\//i.test(u)) { setStatus('error', 'Enter a full address starting with https://'); return; }
-    streamUrl = u; saveUrl(u); attempt = 0; triedNativeFallback = false; hideHelp(); start();
+    store(urlKey(station.id), u === station.url ? null : u);
+    attempt = 0; triedNativeFallback = false; delete plainOnly[station.id]; hideHelp(); start();
   });
   $('resetUrl').addEventListener('click', function () {
-    streamUrl = DEFAULT_URL; urlInput.value = DEFAULT_URL; saveUrl(''); attempt = 0; triedNativeFallback = false; hideHelp(); start();
+    store(urlKey(station.id), null);
+    if (station.id === 'kan11') store('kan11player.url', null);
+    urlInput.value = station.url;
+    attempt = 0; triedNativeFallback = false; delete plainOnly[station.id]; hideHelp(); start();
   });
 
-  // --- Lock-screen controls and screen wake lock -------------------------------
+  // ---- Lock-screen controls and screen wake lock ----------------------------------------------
   if ('mediaSession' in navigator) {
-    try {
-      navigator.mediaSession.metadata = new MediaMetadata({ title: 'כאן 11', artist: 'Kan 11 live' });
-      navigator.mediaSession.setActionHandler('play', function () { video.play(); });
-      navigator.mediaSession.setActionHandler('pause', function () { video.pause(); });
-    } catch (e) {}
+    var ms = navigator.mediaSession;
+    var act = function (name, fn) { try { ms.setActionHandler(name, fn); } catch (e) {} };
+    act('play', tryPlay);
+    act('pause', function () { video.pause(); });
+    act('seekbackward', function () { var r = getRange(); if (r) video.currentTime = Math.max(r[0], video.currentTime - 15); });
+    act('seekforward', function () { var r = getRange(); if (r) video.currentTime = Math.min(r[1], video.currentTime + 15); });
+    act('previoustrack', function () { stepStation(-1); });
+    act('nexttrack', function () { stepStation(1); });
   }
   function requestWakeLock() {
-    if (!('wakeLock' in navigator) || wakeLock) return;
+    if (!('wakeLock' in navigator) || wakeLock || station.kind === 'radio') return;
     navigator.wakeLock.request('screen').then(function (l) {
-      wakeLock = l;
-      l.addEventListener('release', function () { wakeLock = null; });
-    }).catch(function () {});
+      wakeLock = l; l.addEventListener('release', function () { wakeLock = null; });
+    }).catch(noop);
   }
-  function releaseWakeLock() { if (wakeLock) { wakeLock.release().catch(function () {}); wakeLock = null; } }
+  function releaseWakeLock() { if (wakeLock) { wakeLock.release().catch(noop); wakeLock = null; } }
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible' && !video.paused) requestWakeLock();
   });
-
-  // Reconnect when the phone regains its network connection.
   window.addEventListener('online', function () {
     if (statusEl.dataset.state === 'error') { attempt = 0; start(); }
   });
 
-  start();
+  // ---- Go ------------------------------------------------------------------------------------------
+  var first = (location.hash || '').replace('#', '') || fetchStore(KEY_STATION) || STATIONS[0].id;
+  selectStation(first, false);
 })();
 </script>
 </body>
