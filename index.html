@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kan 11">
+<title>Kan 11 Live</title>
+<style>
+  /* Layout: one centered column, 16:9 video on top, status and controls below. */
+  :root {
+    --bg: #0b0d10;
+    --panel: #14181d;
+    --line: #262c33;
+    --ink: #eef1f4;
+    --muted: #98a2ad;
+    --accent: #5b9dff;
+    --live: #e5352b;
+    --warn: #f0a23c;
+    --bad: #f28b82;
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Hebrew", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--font); }
+  body {
+    min-height: 100dvh;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+             max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  main { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+
+  header { display: flex; align-items: center; gap: 12px; }
+  h1 { margin: 0; font-size: 1.75rem; line-height: 1.2; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 0.95rem; }
+  .badge {
+    font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em;
+    padding: 3px 8px; border-radius: 4px; background: #3a4048; color: #fff;
+  }
+  .badge.live { background: var(--live); }
+
+  .stage { position: relative; background: #000; border-radius: 10px; overflow: hidden; aspect-ratio: 16 / 9; }
+  video { width: 100%; height: 100%; display: block; background: #000; }
+  body.audio-only .stage { aspect-ratio: auto; height: 76px; }
+  body.audio-only video { height: 76px; }
+
+  .status { display: flex; align-items: center; gap: 10px; min-height: 1.5em; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
+  .status[data-state="playing"] .dot { background: var(--live); }
+  .status[data-state="connecting"] .dot { background: var(--warn); }
+  .status[data-state="error"] .dot { background: var(--bad); }
+  .status[data-state="error"] #statusText { color: var(--bad); }
+
+  .row { display: flex; flex-wrap: wrap; gap: 10px; }
+  button, .btn {
+    font: 600 0.95rem var(--font); color: var(--ink); background: var(--panel);
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px 16px; cursor: pointer;
+    text-decoration: none; display: inline-flex; align-items: center;
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #07101d; }
+  button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  button:hover, .btn:hover { filter: brightness(1.12); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .help {
+    background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--warn);
+    border-radius: 8px; padding: 12px 14px; font-size: 0.92rem; color: var(--ink);
+  }
+  .help[hidden] { display: none; }
+  .help p { margin: 0 0 8px; max-width: 65ch; }
+  .help p:last-child { margin: 0; }
+
+  details { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+  summary { cursor: pointer; font-weight: 600; }
+  .field { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  label { font-size: 0.85rem; color: var(--muted); }
+  input[type="url"] {
+    width: 100%; font: 0.82rem var(--mono); color: var(--ink); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+  }
+  footer { color: var(--muted); font-size: 0.8rem; max-width: 70ch; }
+  footer a { color: var(--accent); }
+
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1 lang="he">כאן 11</h1>
+      <div class="sub">Kan 11 live TV</div>
+    </div>
+    <span id="badge" class="badge">OFFLINE</span>
+  </header>
+
+  <div class="stage">
+    <video id="video" controls playsinline autoplay
+           webkit-playsinline x-webkit-airplay="allow" aria-label="Kan 11 live stream"></video>
+  </div>
+
+  <div id="status" class="status" data-state="connecting" role="status" aria-live="polite">
+    <span class="dot" aria-hidden="true"></span>
+    <span id="statusText">Connecting…</span>
+  </div>
+
+  <div class="row">
+    <button id="playBtn" class="primary" type="button">Play</button>
+    <button id="reconnectBtn" type="button">Reconnect</button>
+    <button id="audioBtn" type="button" aria-pressed="false">Audio only</button>
+    <button id="pipBtn" type="button" hidden>Picture in picture</button>
+  </div>
+
+  <div id="help" class="help" hidden>
+    <p id="helpText"></p>
+    <p><a class="btn" href="https://www.kan.org.il/live/" rel="noopener">Open the official Kan 11 live page</a></p>
+  </div>
+
+  <details>
+    <summary>Stream address</summary>
+    <div class="field">
+      <label for="urlInput">HLS (.m3u8) address</label>
+      <input id="urlInput" type="url" inputmode="url" autocomplete="off" spellcheck="false">
+      <div class="row">
+        <button id="saveUrl" type="button">Save and reconnect</button>
+        <button id="resetUrl" type="button">Reset to default</button>
+      </div>
+      <label>If the channel stops loading, find the current address on kan.org.il/live: open the browser developer tools, go to the Network tab, and search for “m3u8”.</label>
+    </div>
+  </details>
+
+  <footer>
+    Unofficial player for the public Kan 11 live broadcast. Playback depends on Kan's own stream and may be
+    limited outside Israel for licensed programmes.
+    <a href="https://www.kan.org.il/live/" rel="noopener">kan.org.il/live</a>
+  </footer>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js"
+        integrity="sha384-V5ruNBgmYcC3SJRUQeNykAAAgde5gOFq/Hu0CZj7bygDP0yRIhkvX8+w0u/7mRvr"
+        crossorigin="anonymous"></script>
+<script>
+(function () {
+  'use strict';
+
+  var DEFAULT_URL = 'https://kancdn.medonecdn.net/livehls/oil/kancdn-live/live/kan11/live.livx/playlist.m3u8';
+  var STORE_KEY = 'kan11player.url';
+  var RETRY_MS = [1500, 3000, 6000, 10000, 20000];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var video = $('video'), statusEl = $('status'), statusText = $('statusText'), badge = $('badge');
+  var playBtn = $('playBtn'), reconnectBtn = $('reconnectBtn'), audioBtn = $('audioBtn'), pipBtn = $('pipBtn');
+  var helpBox = $('help'), helpText = $('helpText'), urlInput = $('urlInput');
+
+  var hls = null, retryTimer = null, attempt = 0, usingNative = false, triedNativeFallback = false, wakeLock = null;
+
+  function loadUrl() {
+    try { return localStorage.getItem(STORE_KEY) || DEFAULT_URL; } catch (e) { return DEFAULT_URL; }
+  }
+  function saveUrl(u) {
+    try { if (u) localStorage.setItem(STORE_KEY, u); else localStorage.removeItem(STORE_KEY); } catch (e) {}
+  }
+  var streamUrl = loadUrl();
+  urlInput.value = streamUrl;
+
+  function setStatus(state, text) {
+    statusEl.dataset.state = state;
+    statusText.textContent = text;
+    var live = state === 'playing';
+    badge.textContent = live ? 'LIVE' : (state === 'connecting' ? 'CONNECTING' : 'OFFLINE');
+    badge.classList.toggle('live', live);
+  }
+  function showHelp(msg) { helpText.textContent = msg; helpBox.hidden = false; }
+  function hideHelp() { helpBox.hidden = true; }
+
+  var isApple = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+                (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ||
+                /^((?!chrome|android|crios|fxios).)*safari/i.test(navigator.userAgent);
+  var nativeHls = !!video.canPlayType('application/vnd.apple.mpegurl');
+
+  function teardown() {
+    if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+    if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
+    video.removeAttribute('src');
+    try { video.load(); } catch (e) {}
+  }
+
+  function startNative() {
+    usingNative = true;
+    video.src = streamUrl;
+    var p = video.play();
+    if (p && p.catch) p.catch(function () { setStatus('idle', 'Tap play to start'); });
+  }
+
+  function scheduleRetry(reason) {
+    var delay = RETRY_MS[Math.min(attempt, RETRY_MS.length - 1)];
+    attempt += 1;
+    setStatus('error', reason + ' Retrying (attempt ' + attempt + ')…');
+    if (retryTimer) clearTimeout(retryTimer);
+    retryTimer = setTimeout(start, delay);
+  }
+
+  function start() {
+    teardown();
+    usingNative = false;
+    setStatus('connecting', 'Connecting…');
+
+    var useNativeFirst = nativeHls && (isApple || !window.Hls || !window.Hls.isSupported());
+    if (useNativeFirst) { startNative(); return; }
+
+    if (!window.Hls || !window.Hls.isSupported()) {
+      setStatus('error', 'This browser cannot play HLS streams.');
+      showHelp('Try Safari on iPhone, Chrome or Edge on Android or desktop, or open the official page below.');
+      return;
+    }
+
+    hls = new Hls({ enableWorker: true, lowLatencyMode: false, liveSyncDurationCount: 3, manifestLoadingMaxRetry: 2 });
+    hls.on(Hls.Events.MANIFEST_PARSED, function () {
+      var p = video.play();
+      if (p && p.catch) p.catch(function () { setStatus('idle', 'Tap play to start'); });
+    });
+    hls.on(Hls.Events.ERROR, function (_evt, data) {
+      if (!data.fatal) return;
+      if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+        var manifestFailed = data.details === Hls.ErrorDetails.MANIFEST_LOAD_ERROR ||
+                             data.details === Hls.ErrorDetails.MANIFEST_LOAD_TIMEOUT;
+        if (manifestFailed && attempt === 0 && !triedNativeFallback && nativeHls) {
+          // The browser may be blocking the request (CORS); the native player is not subject to it.
+          triedNativeFallback = true;
+          teardown();
+          startNative();
+          return;
+        }
+        if (manifestFailed && attempt >= 1) {
+          showHelp('The stream could not be loaded. The address may have changed, the stream may be limited to Israel, ' +
+                   'or this browser is blocked from reading it. Try Safari on iPhone, a recent Chrome, or the official page.');
+        }
+        scheduleRetry('Connection problem.');
+      } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+        setStatus('connecting', 'Recovering…');
+        hls.recoverMediaError();
+      } else {
+        scheduleRetry('Playback error.');
+      }
+    });
+    hls.loadSource(streamUrl);
+    hls.attachMedia(video);
+  }
+
+  // --- Player state ---------------------------------------------------------
+  video.addEventListener('playing', function () {
+    attempt = 0; hideHelp();
+    setStatus('playing', 'Live');
+    playBtn.textContent = 'Pause';
+    requestWakeLock();
+    if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
+  });
+  video.addEventListener('pause', function () {
+    if (statusEl.dataset.state === 'playing') setStatus('idle', 'Paused');
+    playBtn.textContent = 'Play';
+    releaseWakeLock();
+    if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+  });
+  video.addEventListener('waiting', function () {
+    if (!video.paused) setStatus('connecting', 'Buffering…');
+  });
+  video.addEventListener('error', function () {
+    if (usingNative) {
+      if (attempt >= 1) showHelp('The stream could not be loaded. The address may have changed or the stream may be limited to Israel.');
+      scheduleRetry('Connection problem.');
+    }
+  });
+
+  // --- Controls ---------------------------------------------------------------
+  playBtn.addEventListener('click', function () {
+    if (video.paused) { video.play().catch(function () {}); } else { video.pause(); }
+  });
+  reconnectBtn.addEventListener('click', function () { attempt = 0; triedNativeFallback = false; hideHelp(); start(); });
+  audioBtn.addEventListener('click', function () {
+    var on = document.body.classList.toggle('audio-only');
+    audioBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  if (document.pictureInPictureEnabled && typeof video.requestPictureInPicture === 'function') {
+    pipBtn.hidden = false;
+    pipBtn.addEventListener('click', function () {
+      if (document.pictureInPictureElement) document.exitPictureInPicture().catch(function () {});
+      else video.requestPictureInPicture().catch(function () {});
+    });
+  }
+  $('saveUrl').addEventListener('click', function () {
+    var u = urlInput.value.trim();
+    if (!/^https?:\/\//i.test(u)) { setStatus('error', 'Enter a full address starting with https://'); return; }
+    streamUrl = u; saveUrl(u); attempt = 0; triedNativeFallback = false; hideHelp(); start();
+  });
+  $('resetUrl').addEventListener('click', function () {
+    streamUrl = DEFAULT_URL; urlInput.value = DEFAULT_URL; saveUrl(''); attempt = 0; triedNativeFallback = false; hideHelp(); start();
+  });
+
+  // --- Lock-screen controls and screen wake lock -------------------------------
+  if ('mediaSession' in navigator) {
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({ title: 'כאן 11', artist: 'Kan 11 live' });
+      navigator.mediaSession.setActionHandler('play', function () { video.play(); });
+      navigator.mediaSession.setActionHandler('pause', function () { video.pause(); });
+    } catch (e) {}
+  }
+  function requestWakeLock() {
+    if (!('wakeLock' in navigator) || wakeLock) return;
+    navigator.wakeLock.request('screen').then(function (l) {
+      wakeLock = l;
+      l.addEventListener('release', function () { wakeLock = null; });
+    }).catch(function () {});
+  }
+  function releaseWakeLock() { if (wakeLock) { wakeLock.release().catch(function () {}); wakeLock = null; } }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && !video.paused) requestWakeLock();
+  });
+
+  // Reconnect when the phone regains its network connection.
+  window.addEventListener('online', function () {
+    if (statusEl.dataset.state === 'error') { attempt = 0; start(); }
+  });
+
+  start();
+})();
+</script>
+</body>
+</html>
