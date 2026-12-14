@@ -213,7 +213,7 @@
   <footer>
     Unofficial player for public Kan broadcasts. Playback depends on Kan's own streams and may be
     limited outside Israel for licensed programmes. Rewinding goes back as far as the stream keeps
-    its recent history (TV and Gimmel) or as far as this page has been listening (Reshet Bet and 88FM).
+    its recent history, which for Kan's TV streams is only about half a minute.
     <a href="https://www.kan.org.il/live/" rel="noopener">kan.org.il/live</a>
   </footer>
 </main>
@@ -443,7 +443,9 @@
   // buffer so the timeline can go back. If that is not possible, play the stream directly.
   function startMp3() {
     var url = streamUrl();
-    var canBuffer = !plainOnly[station.id] && window.MediaSource && window.ReadableStream &&
+    // The MP3 relay used for these stations closes the connection after about two seconds when it is read
+    // by script, so the rolling buffer is off until a source that allows it is configured (buffer: true).
+    var canBuffer = station.buffer === true && !plainOnly[station.id] && window.MediaSource && window.ReadableStream &&
                     window.MediaSource.isTypeSupported('audio/mpeg');
     if (!canBuffer) { startPlain(url); return; }
 

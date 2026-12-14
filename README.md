@@ -21,9 +21,9 @@ To add a station, add one line to the `STATIONS` list near the top of the script
 
 The bar under the picture shows the clock time at the playback position, how far behind live you are, and the earliest time you can go back to. Drag it left to go back, and press **Go live** to return.
 
-- TV and Gimmel use the rewind window that the stream itself provides. How far back you can go depends on Kan's server.
-- Reshet Bet and 88FM are plain MP3 streams with no history on the server, so the page keeps the last 20 minutes it has received in memory. You can rewind to the moment you tuned in, up to 20 minutes.
-- Where a browser is not allowed to read a stream directly, the station still plays live but the timeline is disabled and the page says so.
+- The slider uses the rewind window that the stream itself provides. Kan's live streams keep only about 30 seconds of history on their servers (measured on Kan 11 and Reshet Bet), so that is how far back you can go today.
+- Reshet Bet and 88FM currently play as plain live MP3. A rolling in-page buffer exists in the code (`buffer: true` on a station), but the MP3 relay in use closes the connection when read by script, so it is switched off.
+- Going back hours needs something that records the stations continuously (a small always-on recorder), which this page does not have yet.
 
 ## Other features
 
