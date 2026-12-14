@@ -44,13 +44,15 @@
   .badge.live { background: var(--live); }
   .badge.behind { background: var(--warn); color: #1b1200; }
 
-  .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
   .chip {
     flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 0; min-width: 84px;
     background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; cursor: pointer;
   }
-  .chip .he { font-weight: 700; font-size: 1rem; line-height: 1.3; }
-  .chip .en { font-size: 0.7rem; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
+  .chip .he { font-weight: 700; font-size: 1rem; line-height: 1.3; white-space: nowrap; }
+  .chip .en { font-size: 0.7rem; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
+  .chip.radio .en::before { content: "Radio · "; }
+  .chip.tv .en::before { content: "TV · "; }
   .chip[aria-pressed="true"] { border-color: var(--accent); background: #17243a; box-shadow: inset 0 0 0 1px var(--accent); }
   .chip[aria-pressed="true"] .en { color: #b9d3ff; }
 
@@ -75,10 +77,14 @@
   .scrub { display: flex; flex-direction: column; gap: 6px; }
   .scrub-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
   .pos { font: 700 1.35rem var(--mono); font-variant-numeric: tabular-nums; }
+  .pos small { font: 500 0.75rem var(--font); color: var(--muted); margin-left: 6px; }
   .behind { color: var(--muted); font-size: 0.9rem; text-align: right; }
   .behind.live { color: var(--live); font-weight: 700; }
   .scrub-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 0.82rem; }
   .scrub-bottom .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .jumps { display: flex; gap: 8px; flex-wrap: wrap; }
+  .jump { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+  .jump:disabled { opacity: 0.4; cursor: default; }
 
   input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 36px; background: transparent; margin: 0; cursor: pointer; touch-action: pan-y; }
   input[type="range"]:disabled { cursor: not-allowed; opacity: 0.45; }
@@ -96,11 +102,11 @@
         border: 1px solid var(--line); border-radius: 10px; cursor: pointer; padding: 0; }
   .ib svg { width: 22px; height: 22px; fill: currentColor; }
   .ib.primary { background: var(--accent); border-color: var(--accent); color: #07101d; }
-  .ib[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   .vol { width: 90px; }
   .spacer { flex: 1; }
   .pill { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0 14px; height: 44px; font-weight: 600; cursor: pointer; }
   .pill.live-btn { border-color: var(--live); color: #ff8b84; }
+  .pill[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   .pill:disabled { opacity: 0.45; cursor: default; }
   button:hover:not(:disabled) { filter: brightness(1.15); }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -118,7 +124,6 @@
   .status[data-state="error"] #statusText { color: var(--bad); }
 
   .help { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: 8px; padding: 12px 14px; font-size: 0.92rem; }
-  .help[hidden] { display: none; }
   .help p { margin: 0 0 8px; max-width: 65ch; }
   .help p:last-child { margin: 0; }
   .btn { display: inline-flex; align-items: center; padding: 10px 16px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); color: var(--ink); text-decoration: none; font-weight: 600; }
@@ -162,14 +167,20 @@
 
     <div class="scrub">
       <div class="scrub-top">
-        <span id="posTime" class="pos" aria-label="Time at the playback position">--:--:--</span>
+        <span id="posTime" class="pos" aria-label="Broadcast time at the playback position">--:--:--</span>
         <span id="posBehind" class="behind">Connecting…</span>
       </div>
-      <input id="scrub" type="range" min="0" max="1000" step="1" value="1000" disabled aria-label="Playback position, drag left to go back in time">
+      <input id="scrub" type="range" min="0" max="10000" step="1" value="10000" disabled aria-label="Playback position, drag left to go back in time">
       <div class="scrub-bottom">
         <span><span id="winStart" class="mono">--:--</span> earliest</span>
         <span id="winInfo"></span>
         <span class="mono" id="nowClock">--:--</span>
+      </div>
+      <div class="jumps" aria-label="Jump back">
+        <button class="jump" type="button" data-back="900">−15 min</button>
+        <button class="jump" type="button" data-back="1800">−30 min</button>
+        <button class="jump" type="button" data-back="3600">−1 hour</button>
+        <button class="jump" type="button" data-back="7200">−2 hours</button>
       </div>
     </div>
 
@@ -206,14 +217,13 @@
         <button id="saveUrl" type="button">Save and reconnect</button>
         <button id="resetUrl" type="button">Reset to default</button>
       </div>
-      <div class="note">If a station stops loading, find its current address on kan.org.il/live: open the browser developer tools, go to the Network tab, and search for “m3u8” or “mp3”. The address is saved per station.</div>
+      <div class="note">The part <code>dvr=7200000</code> asks Kan's server to keep a 2-hour rewind window (the number is milliseconds). If a station stops loading, find its current address on kan.org.il/live: open the browser developer tools, go to the Network tab, and search for “livx”. The address is saved per station.</div>
     </div>
   </details>
 
   <footer>
     Unofficial player for public Kan broadcasts. Playback depends on Kan's own streams and may be
-    limited outside Israel for licensed programmes. Rewinding goes back as far as the stream keeps
-    its recent history, which for Kan's TV streams is only about half a minute.
+    limited outside Israel for licensed programmes. The timeline goes back up to two hours, as far as Kan's servers keep.
     <a href="https://www.kan.org.il/live/" rel="noopener">kan.org.il/live</a>
   </footer>
 </main>
@@ -226,23 +236,33 @@
   'use strict';
 
   // ---- Stations ----------------------------------------------------------------
-  // type 'hls': HLS playlist; the stream's own rewind window is used.
-  // type 'mp3': plain MP3 stream; the page keeps a rolling buffer so you can go back.
+  // Kan's own streams. dvr=7200000 asks the server for a 2-hour rewind window (milliseconds).
+  // TV channels are HLS; radio stations are DASH (played with dash.js, loaded only when needed).
+  // fallback: a plain live MP3 used if DASH cannot run in this browser (no rewind then).
+  var CDN = 'https://kancdn.medonecdn.net/';
+  var DVR = '?dvr=7200000';
+  function tv(name) { return CDN + 'livehls/oil/kancdn-live/live/' + name + '/live.livx/playlist.m3u8' + DVR; }
+  function radio(name) { return CDN + 'livedash/oil/kancdn-live/live/radio/' + name + '/live.livx' + DVR; }
   var STATIONS = [
-    { id: 'kan11',   he: 'כאן 11',     en: 'Kan 11',    kind: 'tv',    type: 'hls', sub: 'Kan 11 · live TV',
-      url: 'https://kancdn.medonecdn.net/livehls/oil/kancdn-live/live/kan11/live.livx/playlist.m3u8' },
-    { id: 'makan33', he: 'מכאן 33',    en: 'Makan 33',  kind: 'tv',    type: 'hls', sub: 'Makan 33 · Arabic-language TV',
-      url: 'https://kancdn.medonecdn.net/livehls/oil/kancdn-live/live/makan/live.livx/playlist.m3u8' },
-    { id: 'bet',     he: 'רשת ב׳',     en: 'Reshet Bet', kind: 'radio', type: 'mp3', sub: 'Reshet Bet · Kan Bet radio',
-      url: 'https://28563.live.streamtheworld.com/KAN_BET.mp3' },
-    { id: '88fm',    he: 'כאן 88',     en: '88FM',      kind: 'radio', type: 'mp3', sub: '88FM · Kan 88 radio',
-      url: 'https://playerservices.streamtheworld.com/api/livestream-redirect/KAN_88.mp3' },
-    { id: 'gimmel',  he: 'כאן גימל',   en: 'Gimmel',    kind: 'radio', type: 'hls', sub: 'Kan Gimmel · Israeli music radio',
-      url: 'https://kangimmel.media.kan.org.il/hls/live/2024813/2024813/kangimmel_mp3/chunklist.m3u8' }
+    { id: 'kan11',   he: 'כאן 11',        en: 'Kan 11',      kind: 'tv',    type: 'hls',  sub: 'Kan 11 · live TV',                 url: tv('kan11') },
+    { id: 'kan11s',  he: 'כאן 11 + כתוביות', en: 'Subtitled',  kind: 'tv',    type: 'hls',  sub: 'Kan 11 with subtitles',            url: tv('kan11_subs') },
+    { id: 'makan33', he: 'מכאן 33',       en: 'Makan 33',    kind: 'tv',    type: 'hls',  sub: 'Makan 33 · Arabic-language TV',    url: tv('makan') },
+    { id: 'edu',     he: 'כאן חינוכית',   en: 'Educational', kind: 'tv',    type: 'hls',  sub: 'Kan Educational · children’s TV',  url: tv('kan_edu') },
+    { id: 'bet',     he: 'רשת ב׳',        en: 'Reshet Bet',  kind: 'radio', type: 'dash', sub: 'Reshet Bet · Kan Bet radio',       url: radio('kan_reshet_bet'),
+      fallback: 'https://28563.live.streamtheworld.com/KAN_BET.mp3' },
+    { id: 'gimmel',  he: 'כאן גימל',      en: 'Gimmel',      kind: 'radio', type: 'dash', sub: 'Kan Gimmel · Israeli music radio', url: radio('kan_gimel') },
+    { id: '88fm',    he: 'כאן 88',        en: '88FM',        kind: 'radio', type: 'dash', sub: '88FM · Kan 88 radio',              url: radio('kan_88'),
+      fallback: 'https://playerservices.streamtheworld.com/api/livestream-redirect/KAN_88.mp3' },
+    { id: 'tarbut',  he: 'כאן תרבות',     en: 'Tarbut',      kind: 'radio', type: 'dash', sub: 'Kan Tarbut · culture radio',       url: radio('kan_tarbut') },
+    { id: 'reka',    he: 'כאן REKA',      en: 'Reka',        kind: 'radio', type: 'dash', sub: 'Kan Reka · multilingual radio',    url: radio('kan_reka') },
+    { id: 'music',   he: 'קול המוזיקה',   en: 'Kol HaMusica', kind: 'radio', type: 'dash', sub: 'Kan Kol HaMusica · classical music', url: radio('kan_kol_hamuzika') },
+    { id: 'makanr',  he: 'מכאן רדיו',     en: 'Makan',       kind: 'radio', type: 'dash', sub: 'Makan · Arabic-language radio',    url: radio('radio_makan') },
+    { id: 'moreshet', he: 'כאן מורשת',    en: 'Moreshet',    kind: 'radio', type: 'dash', sub: 'Kan Moreshet · Jewish heritage radio', url: radio('kan_moreshet') }
   ];
 
+  var DASH_SRC = 'https://cdn.jsdelivr.net/npm/dashjs@4.7.4/dist/dash.all.min.js';
+  var DASH_SRI = 'sha384-fl7i8WZxcPlF9b1503+Gm+izr/2hpilydj0i/DlQTIafROZ1NP4rAWjyl6p3s1ev';
   var RETRY_MS = [1500, 3000, 6000, 10000, 20000];
-  var MP3_WINDOW_S = 20 * 60;      // longest rewind kept in memory for MP3 radio
   var KEY_STATION = 'kan11player.station';
 
   var $ = function (id) { return document.getElementById(id); };
@@ -252,6 +272,7 @@
   var audioBtn = $('audioBtn'), pipBtn = $('pipBtn'), fsBtn = $('fsBtn'), reconnectBtn = $('reconnectBtn');
   var scrub = $('scrub'), posTime = $('posTime'), posBehind = $('posBehind'), winStart = $('winStart'), winInfo = $('winInfo'), nowClock = $('nowClock');
   var helpBox = $('help'), helpText = $('helpText'), urlInput = $('urlInput');
+  var jumpBtns = [].slice.call(document.querySelectorAll('.jump'));
 
   var ICON = {
     play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',
@@ -265,25 +286,26 @@
 
   // ---- State -------------------------------------------------------------------
   var station = null;
-  var mode = 'none';                       // 'hls' | 'native' | 'mse' | 'plain' | 'none'
-  var hls = null, retryTimer = null, attempt = 0, triedNativeFallback = false, wakeLock = null;
-  var mse = null;                          // { ms, sb, url, abort, queue, reader }
-  var plainOnly = {};                      // stations where the rolling buffer could not be used
+  var mode = 'none';                       // 'hls' | 'dash' | 'native' | 'plain' | 'none'
+  var hls = null, dash = null, retryTimer = null, attempt = 0, triedFallback = false, wakeLock = null;
+  var startToken = 0;                      // invalidates asynchronous work from an earlier start()
+  var wallOff = null;                      // broadcast clock (ms) minus media time (ms), once known
   var dragging = false;
 
   // ---- Storage -----------------------------------------------------------------
   function store(key, val) { try { if (val == null) localStorage.removeItem(key); else localStorage.setItem(key, val); } catch (e) {} }
   function fetchStore(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
   function urlKey(id) { return 'kan11player.url.' + id; }
-  function streamUrl() {
-    var saved = fetchStore(urlKey(station.id));
-    if (!saved && station.id === 'kan11') saved = fetchStore('kan11player.url'); // address saved by the earlier version
-    return saved || station.url;
-  }
+  function streamUrl() { return fetchStore(urlKey(station.id)) || station.url; }
 
   // ---- Small helpers -------------------------------------------------------------
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
-  function clock(ms, sec) { var d = new Date(ms); return pad(d.getHours()) + ':' + pad(d.getMinutes()) + (sec ? ':' + pad(d.getSeconds()) : ''); }
+  function clock(ms, sec) {
+    var d = new Date(ms), s = pad(d.getHours()) + ':' + pad(d.getMinutes()) + (sec ? ':' + pad(d.getSeconds()) : '');
+    var today = new Date();
+    if (d.getDate() !== today.getDate() || d.getMonth() !== today.getMonth()) s += ' (yesterday)';
+    return s;
+  }
   function dur(s) {
     s = Math.max(0, Math.round(s));
     var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
@@ -309,12 +331,11 @@
   var chipsEl = $('stations');
   STATIONS.forEach(function (s) {
     var b = document.createElement('button');
-    b.type = 'button'; b.className = 'chip'; b.dataset.id = s.id; b.setAttribute('aria-pressed', 'false');
+    b.type = 'button'; b.className = 'chip ' + s.kind; b.dataset.id = s.id; b.setAttribute('aria-pressed', 'false');
     b.innerHTML = '<span class="he" lang="he"></span><span class="en"></span>';
     b.firstChild.textContent = s.he;
     b.lastChild.textContent = s.en;
-    b.title = (s.kind === 'tv' ? 'TV · ' : 'Radio · ') + s.en;
-    b.addEventListener('click', function () { selectStation(s.id, true); });
+    b.addEventListener('click', function () { selectStation(s.id); });
     chipsEl.appendChild(b);
   });
 
@@ -324,7 +345,11 @@
     document.title = station.en + ' · Kan Live';
     $('panelName').textContent = station.he;
     $('panelKind').textContent = station.kind === 'tv' ? 'Audio only' : 'Live radio';
-    [].forEach.call(chipsEl.children, function (c) { c.setAttribute('aria-pressed', c.dataset.id === station.id ? 'true' : 'false'); });
+    [].forEach.call(chipsEl.children, function (c) {
+      var on = c.dataset.id === station.id;
+      c.setAttribute('aria-pressed', on ? 'true' : 'false');
+      if (on && c.scrollIntoView) { try { c.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {} }
+    });
     audioBtn.hidden = station.kind === 'radio';
     pipBtn.hidden = !(station.kind === 'tv' && document.pictureInPictureEnabled && video.requestPictureInPicture);
     urlInput.value = streamUrl();
@@ -338,31 +363,27 @@
     stage.classList.toggle('panel', station.kind === 'radio' || audioOnly);
   }
 
-  function selectStation(id, userAction) {
+  function selectStation(id) {
     var s = STATIONS.filter(function (x) { return x.id === id; })[0] || STATIONS[0];
     station = s;
     store(KEY_STATION, s.id);
     try { history.replaceState(null, '', '#' + s.id); } catch (e) {}
-    attempt = 0; triedNativeFallback = false; hideHelp();
+    attempt = 0; triedFallback = false; hideHelp();
     applyStationUi();
-    start(userAction);
+    start();
   }
   function stepStation(d) {
     var i = STATIONS.indexOf(station);
-    selectStation(STATIONS[(i + d + STATIONS.length) % STATIONS.length].id, true);
+    selectStation(STATIONS[(i + d + STATIONS.length) % STATIONS.length].id);
   }
 
   // ---- Playback --------------------------------------------------------------------
   function teardown() {
+    startToken++;
     if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
     if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
-    if (mse) {
-      try { mse.abort.abort(); } catch (e) {}
-      try { if (mse.reader) mse.reader.cancel(); } catch (e) {}
-      try { URL.revokeObjectURL(mse.objUrl); } catch (e) {}
-      mse = null;
-    }
-    mode = 'none';
+    if (dash) { try { (dash.destroy || dash.reset).call(dash); } catch (e) {} dash = null; }
+    mode = 'none'; wallOff = null;
     video.removeAttribute('src');
     try { video.load(); } catch (e) {}
   }
@@ -377,27 +398,31 @@
     attempt += 1;
     setStatus('error', reason + ' Retrying (attempt ' + attempt + ')…');
     if (retryTimer) clearTimeout(retryTimer);
-    retryTimer = setTimeout(function () { start(false); }, delay);
+    retryTimer = setTimeout(start, delay);
   }
 
   function start() {
     teardown();
     setStatus('connecting', 'Connecting…');
-    if (station.type === 'mp3') startMp3(); else startHls();
+    if (station.type === 'dash') startDash(); else startHls();
   }
 
-  function startNative(url) {
-    mode = 'native';
-    video.src = url;
-    tryPlay();
-  }
-  function startPlain(url) {
-    mode = 'plain';
-    video.src = url;
-    tryPlay();
+  function startNative(url) { mode = 'native'; video.src = url; tryPlay(); }
+  function startPlain(url) { mode = 'plain'; video.src = url; tryPlay(); }
+
+  // Use the plain live MP3 where a station has one; otherwise explain.
+  function fallbackOrFail(why) {
+    if (station.fallback && !triedFallback) {
+      triedFallback = true;
+      teardown();
+      showHelp(why + ' Playing the live stream instead, without the rewind timeline.');
+      startPlain(station.fallback);
+      return true;
+    }
+    return false;
   }
 
-  // HLS: native player on Apple devices, hls.js elsewhere
+  // HLS (TV): native player on Apple devices, hls.js elsewhere
   function startHls() {
     var url = streamUrl();
     var useNativeFirst = nativeHls && (isApple || !window.Hls || !window.Hls.isSupported());
@@ -416,9 +441,9 @@
       if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
         var manifestFailed = data.details === Hls.ErrorDetails.MANIFEST_LOAD_ERROR ||
                              data.details === Hls.ErrorDetails.MANIFEST_LOAD_TIMEOUT;
-        if (manifestFailed && attempt === 0 && !triedNativeFallback && nativeHls) {
+        if (manifestFailed && attempt === 0 && !triedFallback && nativeHls) {
           // The browser may be blocking the request (CORS); the native player is not subject to it.
-          triedNativeFallback = true;
+          triedFallback = true;
           teardown();
           startNative(url);
           return;
@@ -439,105 +464,76 @@
     hls.attachMedia(video);
   }
 
-  // MP3 radio: read the stream with fetch and play it through a MediaSource, keeping a rolling
-  // buffer so the timeline can go back. If that is not possible, play the stream directly.
-  function startMp3() {
-    var url = streamUrl();
-    // The MP3 relay used for these stations closes the connection after about two seconds when it is read
-    // by script, so the rolling buffer is off until a source that allows it is configured (buffer: true).
-    var canBuffer = station.buffer === true && !plainOnly[station.id] && window.MediaSource && window.ReadableStream &&
-                    window.MediaSource.isTypeSupported('audio/mpeg');
-    if (!canBuffer) { startPlain(url); return; }
-
-    mode = 'mse';
-    var m = { ms: new MediaSource(), sb: null, abort: new AbortController(), queue: [], reader: null, objUrl: null, gotData: false, trimming: false };
-    mse = m;
-    m.objUrl = URL.createObjectURL(m.ms);
-    video.src = m.objUrl;
-
-    function fallbackToPlain(why) {
-      plainOnly[station.id] = true;
-      teardown();
-      showHelp(why);
-      startPlain(url);
+  // DASH (radio): dash.js is loaded on first use
+  var dashPromise = null;
+  function ensureDash() {
+    if (window.dashjs) return Promise.resolve();
+    if (!dashPromise) {
+      dashPromise = new Promise(function (resolve, reject) {
+        var s = document.createElement('script');
+        s.src = DASH_SRC; s.integrity = DASH_SRI; s.crossOrigin = 'anonymous';
+        s.onload = resolve; s.onerror = function () { reject(new Error('dash.js failed to load')); };
+        document.head.appendChild(s);
+      }).catch(function (e) { dashPromise = null; throw e; });
     }
+    return dashPromise;
+  }
 
-    function pump() {
-      if (mse !== m || !m.sb || m.sb.updating || m.trimming || !m.queue.length) return;
-      var chunk = m.queue.shift();
-      try {
-        m.sb.appendBuffer(chunk);
-      } catch (e) {
-        if (e && e.name === 'QuotaExceededError') {
-          m.queue.unshift(chunk);
-          trim(true);
-        } else {
-          scheduleRetry('Playback error.');
-        }
+  function startDash() {
+    var url = streamUrl(), token = startToken;
+    mode = 'dash';
+    var hasMse = !!(window.MediaSource || window.ManagedMediaSource || window.WebKitMediaSource);
+    if (!hasMse) {
+      if (!fallbackOrFail('This browser cannot play Kan’s radio streams with rewind.')) {
+        setStatus('error', 'This browser cannot play this station.');
+        showHelp('Try Chrome, Edge or Firefox, or open the official page below.');
       }
+      return;
     }
-
-    function trim(force) {
-      if (mse !== m || !m.sb || m.sb.updating || !m.sb.buffered.length) return;
-      var b = m.sb.buffered, start = b.start(0), end = b.end(b.length - 1);
-      var cut = force ? start + Math.max(10, (end - start) / 4) : end - MP3_WINDOW_S;
-      cut = Math.min(cut, video.currentTime - 5);       // never remove what is being played
-      if (cut > start + 1) {
-        try { m.trimming = true; m.sb.remove(start, cut); } catch (e) { m.trimming = false; }
-      } else if (force) {
-        m.queue.shift();                                  // nothing can be removed: drop the oldest waiting chunk
-      }
-    }
-
-    m.ms.addEventListener('sourceopen', function () {
-      if (mse !== m || m.sb) return;
-      try { m.sb = m.ms.addSourceBuffer('audio/mpeg'); } catch (e) { fallbackToPlain('Rewind is not available for this station in this browser.'); return; }
-      m.sb.addEventListener('updateend', function () {
-        m.trimming = false;
-        if (mse !== m) return;
-        trim(false);
-        pump();
+    ensureDash().then(function () {
+      if (token !== startToken) return;
+      var mp = window.dashjs.MediaPlayer().create();
+      dash = mp;
+      mp.updateSettings({ streaming: { delay: { liveDelay: 8 } } });
+      mp.on(window.dashjs.MediaPlayer.events.ERROR, function (e) {
+        if (token !== startToken) return;
+        var msg = e && e.error && e.error.message ? String(e.error.message) : '';
+        if (attempt === 0 && !triedFallback && station.fallback) { fallbackOrFail('The rewind stream could not be opened.'); return; }
+        if (attempt >= 1) showHelp('This station could not be loaded. Its address may have changed or it may be limited to Israel.');
+        scheduleRetry('Connection problem.' + (msg ? '' : ''));
       });
-      fetch(url, { signal: m.abort.signal, cache: 'no-store' }).then(function (res) {
-        if (!res.ok || !res.body) throw new Error('HTTP ' + res.status);
-        m.reader = res.body.getReader();
-        tryPlay();
-        (function read() {
-          m.reader.read().then(function (r) {
-            if (mse !== m) return;
-            if (r.done) { scheduleRetry('The stream ended.'); return; }
-            m.gotData = true;
-            m.queue.push(r.value);
-            if (m.queue.length > 400) m.queue.splice(0, m.queue.length - 400);
-            pump();
-            read();
-          }).catch(function (err) {
-            if (mse !== m || (err && err.name === 'AbortError')) return;
-            if (!m.gotData && attempt === 0) fallbackToPlain('Rewind is not available for this station here, because the browser may not read it directly. Live playback is used instead.');
-            else scheduleRetry('Connection problem.');
-          });
-        })();
-      }).catch(function (err) {
-        if (mse !== m || (err && err.name === 'AbortError')) return;
-        if (attempt === 0) fallbackToPlain('Rewind is not available for this station here, because the browser may not read it directly. Live playback is used instead.');
-        else scheduleRetry('Connection problem.');
-      });
+      mp.initialize(video, url, true);
+    }).catch(function () {
+      if (token !== startToken) return;
+      if (!fallbackOrFail('The radio player could not be loaded.')) scheduleRetry('Could not load the radio player.');
     });
   }
 
   // ---- Timeline ----------------------------------------------------------------------
   function getRange() {
-    var b = mode === 'mse' ? video.buffered : (mode === 'plain' || mode === 'none') ? null : video.seekable;
+    if (mode === 'plain' || mode === 'none') return null;
+    var b = video.seekable;
     if (!b || !b.length) return null;
     var s = b.start(0), e = b.end(b.length - 1);
     return (isFinite(s) && isFinite(e) && e > s) ? [s, e] : null;
   }
   function liveTolerance(r) {
-    if (mode === 'hls' && hls && hls.liveSyncPosition && r) return Math.max(5, r[1] - hls.liveSyncPosition + 3);
+    if (mode === 'hls' && hls && hls.liveSyncPosition && r) return Math.max(6, r[1] - hls.liveSyncPosition + 4);
+    if (mode === 'dash') return 14;
     if (mode === 'native') return 20;
-    return 4;
+    return 6;
   }
-  function wall(t, end) { return Date.now() - (end - t) * 1000; }
+  // Offset between the broadcast clock and media time, so the slider can show real clock times.
+  function updateWallOffset() {
+    try {
+      var t = video.currentTime, off = null;
+      if (mode === 'hls' && hls && hls.playingDate) off = hls.playingDate.getTime() - t * 1000;
+      else if (mode === 'dash' && dash && dash.timeAsUTC) { var u = dash.timeAsUTC(); if (isFinite(u) && u > 0) off = u * 1000 - t * 1000; }
+      else if (mode === 'native' && video.getStartDate) { var d = video.getStartDate(); if (d && isFinite(d.getTime())) off = d.getTime(); }
+      if (off != null && isFinite(off)) wallOff = off;
+    } catch (e) {}
+  }
+  function wall(t, end) { return wallOff != null ? wallOff + t * 1000 : Date.now() - (end - t) * 1000; }
 
   function describe(t, r) {
     var behind = r[1] - t, atLive = behind <= liveTolerance(r);
@@ -546,21 +542,20 @@
     posBehind.className = 'behind' + (atLive ? ' live' : '');
     return atLive;
   }
-
-  function setPct() {
-    scrub.style.setProperty('--pct', (scrub.value / scrub.max * 100) + '%');
-  }
+  function setPct() { scrub.style.setProperty('--pct', (scrub.value / scrub.max * 100) + '%'); }
 
   function tick() {
     nowClock.textContent = clock(Date.now()) + ' now';
+    updateWallOffset();
     var r = getRange();
     var rewindable = !!r && (r[1] - r[0]) >= 5;
     scrub.disabled = !rewindable;
     liveBtn.disabled = mode === 'none';
+    jumpBtns.forEach(function (b) { b.disabled = !rewindable; });
     if (!r) {
       posTime.textContent = clock(Date.now(), true);
       if (mode === 'plain') posBehind.textContent = 'Live, rewind not available';
-      else if (!video.paused || mode !== 'none') posBehind.textContent = statusEl.dataset.state === 'error' ? 'Offline' : 'Waiting for the stream…';
+      else posBehind.textContent = statusEl.dataset.state === 'error' ? 'Offline' : 'Waiting for the stream…';
       posBehind.className = 'behind';
       winStart.textContent = '--:--'; winInfo.textContent = '';
       if (!video.paused && statusEl.dataset.state === 'playing') setBadge('LIVE', 'live');
@@ -570,16 +565,24 @@
     winInfo.textContent = 'Rewind up to ' + dur(r[1] - r[0]);
     if (dragging) return;
     var cur = Math.min(Math.max(video.currentTime, r[0]), r[1]);
-    scrub.value = Math.round((cur - r[0]) / (r[1] - r[0]) * 1000);
+    scrub.value = Math.round((cur - r[0]) / (r[1] - r[0]) * 10000);
     setPct();
     var atLive = describe(cur, r);
     if (!video.paused && statusEl.dataset.state === 'playing') setBadge(atLive ? 'LIVE' : 'DELAYED', atLive ? 'live' : 'behind');
   }
   setInterval(tick, 500);
 
+  function seekTo(t) {
+    var r = getRange(); if (!r) return;
+    // The start of the window keeps moving forward; stay clear of it so playback is not dropped to live.
+    var floor = (r[1] - r[0]) > 90 ? r[0] + 20 : r[0];
+    if (t >= r[1] - liveTolerance(r)) { goLive(); return; }
+    video.currentTime = Math.max(floor, t);
+    if (video.paused) tryPlay();
+  }
   function scrubTarget() {
     var r = getRange(); if (!r) return null;
-    return { t: r[0] + (scrub.value / 1000) * (r[1] - r[0]), r: r };
+    return { t: r[0] + (scrub.value / 10000) * (r[1] - r[0]), r: r };
   }
   scrub.addEventListener('pointerdown', function () { dragging = true; });
   scrub.addEventListener('input', function () {
@@ -588,18 +591,23 @@
   });
   scrub.addEventListener('change', function () {
     var x = scrubTarget();
-    if (x) {
-      if (x.t >= x.r[1] - liveTolerance(x.r)) goLive();
-      else { video.currentTime = x.t; if (video.paused) tryPlay(); }
-    }
+    if (x) seekTo(x.t);
     dragging = false;
   });
   window.addEventListener('pointerup', function () { setTimeout(function () { dragging = false; }, 80); });
+  jumpBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      var r = getRange(); if (!r) return;
+      var back = parseInt(b.dataset.back, 10);
+      seekTo(Math.max(r[0], r[1] - back));
+    });
+  });
 
   function goLive() {
     var r = getRange();
-    if (r) {
-      var t = (mode === 'hls' && hls && hls.liveSyncPosition) ? hls.liveSyncPosition : (mode === 'mse' ? r[1] - 1 : r[1] - 3);
+    if (mode === 'dash' && dash && dash.seekToOriginalLive) { try { dash.seekToOriginalLive(); } catch (e) {} }
+    else if (r) {
+      var t = (mode === 'hls' && hls && hls.liveSyncPosition) ? hls.liveSyncPosition : r[1] - 3;
       video.currentTime = Math.max(r[0], t);
     }
     tryPlay();
@@ -607,14 +615,14 @@
 
   // ---- Player events and controls ----------------------------------------------------------
   video.addEventListener('playing', function () {
-    attempt = 0; hideHelpIfRewindOk();
+    attempt = 0;
+    if (mode !== 'plain') hideHelp();
     setStatus('playing', 'Playing');
     document.body.classList.add('is-playing');
     playBtn.innerHTML = ICON.pause; playBtn.setAttribute('aria-label', 'Pause');
     requestWakeLock();
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
   });
-  function hideHelpIfRewindOk() { if (mode !== 'plain') hideHelp(); }
   video.addEventListener('pause', function () {
     if (statusEl.dataset.state === 'playing') { setStatus('idle', 'Paused'); setBadge('PAUSED', ''); }
     document.body.classList.remove('is-playing');
@@ -624,7 +632,7 @@
   });
   video.addEventListener('waiting', function () { if (!video.paused) setStatus('connecting', 'Buffering…'); });
   video.addEventListener('error', function () {
-    if (mode === 'native' || mode === 'plain' || mode === 'mse') {
+    if (mode === 'native' || mode === 'plain') {
       if (attempt >= 1) showHelp('This station could not be loaded. Its address may have changed or it may be limited to Israel.');
       scheduleRetry('Connection problem.');
     }
@@ -639,7 +647,7 @@
   liveBtn.addEventListener('click', goLive);
   muteBtn.addEventListener('click', function () { video.muted = !video.muted; });
   vol.addEventListener('input', function () { video.muted = false; video.volume = parseFloat(vol.value); });
-  reconnectBtn.addEventListener('click', function () { attempt = 0; triedNativeFallback = false; delete plainOnly[station.id]; hideHelp(); start(); });
+  reconnectBtn.addEventListener('click', function () { attempt = 0; triedFallback = false; hideHelp(); start(); });
   audioBtn.addEventListener('click', function () {
     var on = document.body.classList.toggle('audio-only');
     audioBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -662,23 +670,21 @@
     var u = urlInput.value.trim();
     if (!/^https?:\/\//i.test(u)) { setStatus('error', 'Enter a full address starting with https://'); return; }
     store(urlKey(station.id), u === station.url ? null : u);
-    attempt = 0; triedNativeFallback = false; delete plainOnly[station.id]; hideHelp(); start();
+    attempt = 0; triedFallback = false; hideHelp(); start();
   });
   $('resetUrl').addEventListener('click', function () {
     store(urlKey(station.id), null);
-    if (station.id === 'kan11') store('kan11player.url', null);
     urlInput.value = station.url;
-    attempt = 0; triedNativeFallback = false; delete plainOnly[station.id]; hideHelp(); start();
+    attempt = 0; triedFallback = false; hideHelp(); start();
   });
 
   // ---- Lock-screen controls and screen wake lock ----------------------------------------------
   if ('mediaSession' in navigator) {
-    var ms = navigator.mediaSession;
-    var act = function (name, fn) { try { ms.setActionHandler(name, fn); } catch (e) {} };
+    var act = function (name, fn) { try { navigator.mediaSession.setActionHandler(name, fn); } catch (e) {} };
     act('play', tryPlay);
     act('pause', function () { video.pause(); });
-    act('seekbackward', function () { var r = getRange(); if (r) video.currentTime = Math.max(r[0], video.currentTime - 15); });
-    act('seekforward', function () { var r = getRange(); if (r) video.currentTime = Math.min(r[1], video.currentTime + 15); });
+    act('seekbackward', function () { var r = getRange(); if (r) seekTo(video.currentTime - 15); });
+    act('seekforward', function () { var r = getRange(); if (r) seekTo(video.currentTime + 15); });
     act('previoustrack', function () { stepStation(-1); });
     act('nexttrack', function () { stepStation(1); });
   }
@@ -698,7 +704,7 @@
 
   // ---- Go ------------------------------------------------------------------------------------------
   var first = (location.hash || '').replace('#', '') || fetchStore(KEY_STATION) || STATIONS[0].id;
-  selectStation(first, false);
+  selectStation(first);
 })();
 </script>
 </body>
